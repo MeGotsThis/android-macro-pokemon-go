@@ -1,9 +1,6 @@
 # Auto GBL Setup for the Android Macro
 
-> [!WARNING]
-> This is a beta release. The macro is functional, but it is still being tested and may need changes as more devices and edge cases are validated.
-
-This macro automates the setup and completion of Pokémon GO GO Battle League matches. It can select a league or cup, choose a saved battle party, wait for matchmaking, and either let you play, auto-tap, or quit the battle. It does not play the battle intelligently.
+This macro automates the setup and completion of Pokémon GO Battle League matches. It can select a league or cup, choose a saved battle party, wait for matchmaking, and either let you play, auto-tap, or quit the battle. It does not play the battle intelligently.
 
 ## Contents
 
@@ -11,7 +8,6 @@ This macro automates the setup and completion of Pokémon GO GO Battle League ma
 	- [Contents](#contents)
 	- [What you need](#what-you-need)
 	- [Compatibility](#compatibility)
-	- [Why this is a beta release](#why-this-is-a-beta-release)
 	- [Installing/updating the macro](#installingupdating-the-macro)
 	- [In-game setup](#in-game-setup)
 	- [Macro settings](#macro-settings)
@@ -45,10 +41,6 @@ This macro automates the setup and completion of Pokémon GO GO Battle League ma
 | Phone type | Slab phones (non-foldable), including Samsung Galaxy S-series/A-series and Pixel phones |
 
 Other phones may be compatible if they have a similar form factor. Android 14 and older may need additional tweaks; instructions will be added in the future.
-
-## Why this is a beta release
-
-This release is still in beta because the macro is being validated across a limited set of devices. League rotations and special cups change over time, so the script must be re-checked regularly to make sure it still matches the current league and cup selection process. The macro also needs additional testing on more phones to confirm it behaves consistently across different Android setups. Recovery logic is still being improved as more edge cases are uncovered, including the lack of proper termination handling when matchmaking fails.
 
 ## Installing/updating the macro
 
@@ -96,11 +88,13 @@ When the macro starts, it opens a small dialog with these settings:
 
 | Setting | What it does |
 | --- | --- |
-| **Choose Your League** | Lets you select the current league row, a direct league, or a custom cup. |
+| **Choose Your League** | Lets you select the first/second/third available row, Great/Ultra/Master League, a custom cup, or provide a touch target. |
 | **Custom League Name** | Searches for a custom cup name when using **Custom League/Cup**. |
+| **League/Cup Touch Target** | Opens the selected league/cup when you choose **Pick Touch Target** and tap the desired position on the screen. |
 | **Team Title** | Selects the saved battle party to use. Leave empty to use the first available party. |
-| **Number of Battles** | Sets whether the macro runs one battle or continues until the set ends. |
+| **Number of Battles** | Selects how many battles the macro runs, from 1 to 5. The macro stops early if no more battles are available in the set. |
 | **Play Mode** | Controls whether the macro waits, auto-quits, auto-taps, or taps for a fixed amount of time before quitting. |
+| **Battle Duration** | When **Tap X seconds & Quit** is selected, this is the number of seconds to tap before surrendering. Leave blank to use the default of 30 seconds. |
 
 ### Play mode details
 
@@ -109,8 +103,7 @@ When the macro starts, it opens a small dialog with these settings:
 | **Idle/Manual Play** | Does not tap automatically; lets you play manually. |
 | **Auto Quit** | Surrenders at the first valid surrender opportunity. |
 | **Auto Tap** | Taps the center of the battle screen until the battle completes. |
-| **Tap 30 seconds & Quit** | Taps for 30 seconds, then surrenders. |
-| **Tap 60 seconds & Quit** | Taps for 60 seconds, then surrenders. |
+| **Tap X seconds & Quit** | Taps for X seconds, then surrenders. |
 
 ## What the macro handles automatically
 
@@ -128,7 +121,7 @@ This script includes logic for common GBL states, including:
 ## Important limitations
 
 - This is not a competitive battle bot. **Auto Tap** only taps the center of the battle screen; it does not use shields, swaps, or charged attacks intelligently.
-- The macro does not automatically recover from every matchmaking error or unexpected dialog.
+- The macro may not automatically recover from every matchmaking error or unexpected dialog.
 - Start the macro from the league selection screen.
 
 ## Other questions
@@ -156,4 +149,3 @@ Submit an issue [here](https://github.com/MeGotsThis/android-macro-pokemon-go/is
 ## Example
 
 **Auto quit - 4 battles**
-

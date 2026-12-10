@@ -4,25 +4,25 @@ Height_NotificationBar = 0
 Height_NavigationBar = 0
 
 
+GBLMatchResult = {
+    SUCCESS_MATCH = 0,
+    END_OF_SET = 1,
+    NOT_IN_CHOOSE_LEAGUE_SCREEN = 2,
+    ERROR_MATCHMAKING = -1,
+}
 function Main()
     SetupSettings()
     SetupStaticPoints()
     SetupToolBar()
 
     local count = 0
-    while count < Setting_NumberOfQuits do
-        --[[
-        0 = success match
-        1 = end of set
-        2 = not in choose league screen
-        -1 = error matchmaking
-        ]]
+    while count < Setting_NumberOfBattles do
         local returnValue = PerformGBLMatch()
-        if returnValue > 0 then
-            break
-        end
-        if returnValue == 0 then
+        if returnValue == GBLMatchResult.SUCCESS_MATCH then
             count = count + 1
+        elseif returnValue < 0 then
+        else
+            break
         end
     end
 
@@ -33,6 +33,7 @@ end
 function SetupSettings()
     Dialog:init()
     local chooseLeague = RadioGroup(0)
+    chooseLeague:add(RadioButton(1020, "Pick Touch Target"))
     chooseLeague:add(RadioButton(1001, "First Option"))
     chooseLeague:add(RadioButton(1002, "Second Option"))
     chooseLeague:add(RadioButton(1003, "Third Option"))
@@ -42,12 +43,9 @@ function SetupSettings()
     chooseLeague:add(RadioButton(1000, "Custom League/Cup"))
     Dialog:add(chooseLeague:showAsDropdown("Choose Your League"))
     Dialog:add(EditText(1,"Custom League Name"):showWhen(0, 1000))
+    Dialog:add(TapPicker(6,"League/Cup Touch Target"):showWhen(0, 1020))
     Dialog:add(EditText(2,"Team Title, (empty = first team)"))
-    Dialog:add(TextView("Number of Battles"))
-    local multipleNumberOfQuits = RadioGroup(3)
-    multipleNumberOfQuits:add(RadioButton(1101, "1 Battle"))
-    multipleNumberOfQuits:add(RadioButton(1105, "To End of Set"))
-    Dialog:add(multipleNumberOfQuits)
+    Dialog:add(Slider(3, "Number of Battles", 1, 5, 1):setStep(1))
     local mode = RadioGroup(4)
     mode:add(RadioButton(1200, "Idle/Manual Play"))
     mode:add(RadioButton(1201, "Auto Quit"))
@@ -60,9 +58,10 @@ function SetupSettings()
     Setting_League = Dialog:getValueById(0) - 1000
     Setting_CustomLeague = Dialog:getValueById(1)
     Setting_TeamTitle = Dialog:getValueById(2)
-    Setting_NumberOfQuits = Dialog:getValueById(3) - 1100
+    Setting_NumberOfBattles = Dialog:getValueById(3)
     Setting_Mode = Dialog:getValueById(4) - 1200
     Setting_BattleDuration = Dialog:getValueById(5) or 30
+    Point_LeagueTouchTarget = Dialog:getValueById(6)
 
     Settings:setAutoScale(false)
     LeagueIcons = {
@@ -82,18 +81,24 @@ function SetupStaticPoints()
     Color_BattleMenuWhiteBackground = Color("#fafcf8")
     Color_BattleMenuBlackBackground = Color("#010101")
     local xList = {
-        0.064732,
-        1 - 0.064732,
+        CalcFromRatio(0.064732, RenderWidth),
+        RenderWidth - CalcFromRatio(0.064732, RenderWidth),
     }
     local yList = {
-        0.931548,
-        1.291667,
-        1.677083,
+        CalcFromRatio(0.931548, RenderWidth),
+        CalcFromRatio(1.291667, RenderWidth),
+        CalcFromRatio(1.677083, RenderWidth),
     }
     Points_BattleMenuWhiteBackground = GenerateGridPoints(xList, yList)
     Points_BattleMenuBlackBackground = {
         CalculatePoint{ xRatio = 0.016369, yRatio = 0.016369, fromBottom = true },
         CalculatePoint{ xRatio = 0.016369, yRatio = 0.016369, fromBottom = true, fromRight = true },
+    }
+    Height_BattleMenuHeader = CalcFromRatio(0.086898, RenderHeight)
+    Height_BottomBattleButtonToText = CalcFromRatio(0.066220, RenderWidth) + 3
+    SwipePoints_SwipeDownBattleMenu = {
+        CalculateSwipePoint{ xRatio = 0.5, yRatio = 0.5, yRatioTo = "height", hold = 50, swipe = 0 },
+        CalculateSwipePoint{ xRatio = 0.5, yRatio = 0.5 + 0.133185 * 2, yRatioTo = "height", hold = 550, swipe = 400 },
     }
 
     -- Choose League & Select Team
@@ -160,28 +165,28 @@ end
 function PerformGBLMatch()
     local returnValue = nil
     if not IsInChooseLeagueScreen() then
-        return 2
+        return GBLMatchResult.NOT_IN_CHOOSE_LEAGUE_SCREEN
     end
 
     SelectLeagueOrCup()
     returnValue = SelectTeam()
-    if returnValue ~= 0 then
+    if returnValue ~= GBLMatchResult.SUCCESS_MATCH then
         return returnValue
     end
     returnValue = WaitUntilBattleStarts()
-    if returnValue ~= 0 then
+    if returnValue ~= GBLMatchResult.SUCCESS_MATCH then
         return returnValue
     end
     returnValue = DoBattle()
-    if returnValue ~= 0 then
+    if returnValue ~= GBLMatchResult.SUCCESS_MATCH then
         return returnValue
     end
     returnValue = EnterNextBattleOrEnd()
-    if returnValue ~= 0 then
+    if returnValue ~= GBLMatchResult.SUCCESS_MATCH then
         return returnValue
     end
 
-    return 0
+    return GBLMatchResult.SUCCESS_MATCH
 end
 
 
@@ -193,7 +198,13 @@ end
 
 function SelectLeagueOrCup()
     if Setting_League == 0 then
-        Region_PickLeagueText:click(Setting_CustomLeague, ClickParams():setDetectionType("TEXT"):setDetectionMethod(2))
+        if LeagueTextMatch == nil then
+            LeagueTextMatch = Region_PickLeagueText:find(Setting_CustomLeague, ClickParams():setDetectionType("TEXT"):setDetectionMethod(2))
+            if LeagueTextMatch == nil then
+                error("League/Cup not found")
+            end
+        end
+        Region_PickLeagueText:click(LeagueTextMatch)
     elseif Setting_League >= 1 and Setting_League <= 3 then
         local leaguePoints = GetAllLeagueSelectionPoints()
         if Setting_League > #leaguePoints then
@@ -203,22 +214,26 @@ function SelectLeagueOrCup()
         Screen:click(leaguePoints[Setting_League])
     elseif Setting_League >= 10 and Setting_League <= 12 then
         if LeagueIcon == nil then
-            local matches = Region_PickLeagueIcon:findAll(LeagueIcons[Setting_League][1], ClickParams():setDetectionType("IMAGE"):setGrayscale(true):setScore(0.90))
+            local matches = Region_PickLeagueIcon:findAll(LeagueIcons[Setting_League][1], ClickParams():setDetectionType("IMAGE"):setGrayscale(true):setScore(0.985))
             LeagueIcon = LeagueIcons[Setting_League][1]
             if #matches == 0 then
-                matches = Region_PickLeagueIcon:findAll(LeagueIcons[Setting_League][2], ClickParams():setDetectionType("IMAGE"):setGrayscale(true):setScore(0.99))
+                matches = Region_PickLeagueIcon:findAll(LeagueIcons[Setting_League][2], ClickParams():setDetectionType("IMAGE"):setGrayscale(true):setScore(0.985))
                 LeagueIcon = LeagueIcons[Setting_League][2]
             end
             if #matches == 0 then
-                error("League not found")
+                error("League/Cup not found")
             end
             LeagueIconRegion = matches[1]:getRegion()
-            LeagueIconScoreThreshold = matches[1]:getScore()
             Region_PickLeagueIcon:click(matches[1])
         else
-            LeagueIconRegion:click(LeagueIcon, ClickParams():setDetectionType("IMAGE"):setGrayscale(true):setScore(LeagueIconScoreThreshold))
+            local matches = LeagueIconRegion:findAll(LeagueIcon, 2000, ClickParams():setDetectionType("IMAGE"):setGrayscale(true):setScore(0.985))
+            if #matches == 0 then
+                error("League/Cup not found")
+            end
+            Region_PickLeagueIcon:click(matches[1])
         end
-        
+    elseif Setting_League == 20 then
+        Screen:click(Point_LeagueTouchTarget)
     end
     while Screen:getColor(Point_ItemButton):compare(Color_WhiteButton) < 0.9 do
         wait(200)
@@ -236,39 +251,47 @@ function SelectTeam()
     local useThisPartyColor = Screen:getColor(Point_UseThisParty)
     if useThisPartyColor:compare(Color_UseThisPartyUsable) >= 0.8 then
         Screen:click(Point_UseThisParty)
-        return 0
+        return GBLMatchResult.SUCCESS_MATCH
     elseif useThisPartyColor:compare(Color_UseThisPartyDisabled) >= 0.8 then
-        return 1
+        return GBLMatchResult.END_OF_SET
     else
         error("Unknown error: unable to use team")
     end
 end
 
 
+LoadBattleStartsModes = {
+    INITIAL = 0,
+    WAITING_FOR_BATTLE = 1,
+    BATTLE_LOAD = 2,
+}
 function WaitUntilBattleStarts()
-    -- Wait until VS loads
-    while Screen:getColor(Point_VSCenter):compare(Color_VSBackground) < 0.9 do
-        -- TODO: return when fast error
-        wait(200)
-    end
-    -- Wait until VS disappears
-    while Screen:getColor(Point_VSCenter):compare(Color_VSBackground) >= 0.9 do
-        wait(200)
-    end
-
+    local mode = LoadBattleStartsModes.INITIAL
     -- Wait until battle starts
     while true do
-        local pointColors = Screen:getColors({ Point_BattlePlayerShield, Point_BattleOpponentShield })
-        if pointColors[1]:compare(Color_PlayerProtectShield) >= 0.75 and pointColors[2]:compare(Color_OpponentProtectShield) >= 0.75 then
-            break
+        local pointColors
+        if mode == LoadBattleStartsModes.INITIAL then
+            if Screen:getColor(Point_VSCenter):compare(Color_VSBackground) >= 0.9 then
+                mode = LoadBattleStartsModes.WAITING_FOR_BATTLE
+            end
+        elseif mode == LoadBattleStartsModes.WAITING_FOR_BATTLE then
+            if Screen:getColor(Point_VSCenter):compare(Color_VSBackground) < 0.9 then
+                mode = LoadBattleStartsModes.BATTLE_LOAD
+            end
+        elseif mode == LoadBattleStartsModes.BATTLE_LOAD then
+            pointColors = Screen:getColors({ Point_BattlePlayerShield, Point_BattleOpponentShield })
+            if pointColors[1]:compare(Color_PlayerProtectShield) >= 0.75 and pointColors[2]:compare(Color_OpponentProtectShield) >= 0.75 then
+                break
+            end
         end
-        pointColors = Screen:getColors(Points_BattleMenuWhiteBackground)
-        if ColorMatch(pointColors, Color_BattleMenuWhiteBackground, 0.9, 0.6) then
-            pointColors = Screen:getColors(Points_BattleMenuBlackBackground)
-            if ColorMatch(pointColors, Color_BattleMenuBlackBackground, 0.9, 0.6) then
-                -- Since the match errored to battle menu, terminate the macro early
-                -- Finding the battle button to choose the league/cup is not a guarantee
-                return 2
+
+        if IsInBattleMenu() then
+            -- Since the match errored to battle menu, terminate the macro early
+            -- Finding the battle button to choose the league/cup is not a guarantee
+            if TryEnterLeagueSelectionScreen() then
+                return GBLMatchResult.ERROR_MATCHMAKING
+            else
+                return GBLMatchResult.NOT_IN_CHOOSE_LEAGUE_SCREEN
             end
         end
         wait(200)
@@ -276,7 +299,7 @@ function WaitUntilBattleStarts()
     while not IsBattleActive() do
         wait(50)
     end
-    return 0
+    return GBLMatchResult.SUCCESS_MATCH
 end
 
 
@@ -300,7 +323,7 @@ function DoBattle()
             break
         end
     end
-    return 0
+    return GBLMatchResult.SUCCESS_MATCH
 end
 
 
@@ -325,15 +348,14 @@ function EnterNextBattleOrEnd()
         Screen:click(Point_NextBattle)
         wait(200)
 
-        -- TODO: validate if this is needed
         while not IsInChooseLeagueScreen() do
             wait(200)
         end
 
-        return 0
+        return GBLMatchResult.SUCCESS_MATCH
     else
         Screen:click(Point_CloseBattleSummary)
-        return 1
+        return GBLMatchResult.END_OF_SET
     end
 end
 
@@ -369,16 +391,67 @@ function IsBattleCompleted()
 end
 
 
+function IsInBattleMenu()
+    local pointColors = Screen:getColors(Points_BattleMenuWhiteBackground)
+    if ColorMatch(pointColors, Color_BattleMenuWhiteBackground, 0.9, 0.6) then
+        pointColors = Screen:getColors(Points_BattleMenuBlackBackground)
+        if ColorMatch(pointColors, Color_BattleMenuBlackBackground, 0.9, 0.6) then
+            return true
+        end
+    end
+    return false
+end
+
+
+function TryEnterLeagueSelectionScreen()
+    local findAndClickBattleButton = function ()
+        local textMatches = Screen:getTextMatches(FinderParams():setGrayscale(true):setDetectionEngine(2):setDetectionMethod(2):setDetectionType("TEXT"))
+        for _, match in ipairs(textMatches) do
+            local text = match:getLabel()
+            local matched = string.match(text, "%d/%d") or string.find(text, "battles played", 0, true)
+            if matched then
+                local battleButtonY = match:getMiddleY() - Height_BottomBattleButtonToText
+                if battleButtonY > Height_BattleMenuHeader then
+                    Screen:click(Point(Point_CenterMiddle:getX(), battleButtonY))
+                    wait(200)
+                    while not IsInChooseLeagueScreen() do
+                        wait(200)
+                    end
+                    return true
+                else
+                    return false
+                end
+            end
+        end
+        return false
+    end
+
+    if not findAndClickBattleButton() then
+        Screen:swipe(SwipePoints_SwipeDownBattleMenu)
+        return findAndClickBattleButton()
+    end
+    return true
+end
+
+
 -- General Helper Functions
 function CalculatePoint(options)
     options = options or {}
 
     local xRatio = options.xRatio or options.wRatio or 0.5
-    local yRatio = options.yRatio or options.hRatio or 0.5
+    local fromMiddle = options.fromMiddle or false
+    local yRatio = options.yRatio or options.hRatio
+    if yRatio == nil then
+        yRatio = fromMiddle and 0 or 0.5
+    end
     local yRatioTo = options.yRatioTo or options.hRatioTo or "width" -- "width" or "height"
     local fromRight = options.fromRight or false
     local fromBottom = options.fromBottom or false
     local debug = options.debug or false
+
+    if fromMiddle and fromBottom then
+        error("fromMiddle and fromBottom cannot both be true", 2)
+    end
 
     if ScreenWidth == nil or ScreenHeight == nil then
         ScreenWidth = Screen:width()
@@ -388,9 +461,19 @@ function CalculatePoint(options)
     end
 
     local heightRelativeValue = yRatioTo == "width" and RenderWidth or RenderHeight
+    local y
+    if fromMiddle then
+        local yOffset = CalcFromRatio(math.abs(yRatio), heightRelativeValue)
+        y = CalcFromRatio(0.5, RenderHeight) + Height_NotificationBar + (yRatio < 0 and -yOffset or yOffset)
+    elseif fromBottom then
+        y = ScreenHeight - Height_NavigationBar - CalcFromRatio(yRatio, heightRelativeValue)
+    else
+        y = CalcFromRatio(yRatio, heightRelativeValue) + Height_NotificationBar
+    end
+
     local point = Point(
         not fromRight and CalcFromRatio(xRatio, RenderWidth) or ScreenWidth - CalcFromRatio(xRatio, RenderWidth),
-        not fromBottom and CalcFromRatio(yRatio, heightRelativeValue) + Height_NotificationBar or ScreenHeight - Height_NavigationBar - CalcFromRatio(yRatio, heightRelativeValue)
+        y
     )
 
     if debug then
