@@ -4,6 +4,21 @@ Height_NotificationBar = 0
 Height_NavigationBar = 0
 
 
+--[[
+< 0 = cannot continue to trade
+0 = success
+> 0 = failed trade, usually by prompt
+]]
+---@enum TradeResult
+TradeResult = {
+    SUCCESS = 0,
+    DAILY_LIMIT = -1,
+    NO_POKEMON_TO_TRADE = -2,
+    SPECIAL_TRADE_CANCELLED = -3,
+    TRADE_NOT_INITIALIZED = 1, -- out of range/trade cooldown
+    TRADE_CANCELLED = 2, -- timed out/cancelled
+    TRADE_ERRORED = 3, -- temporarily unavailable/friend not found
+}
 function Main()
     SetupSettings()
     SetupStaticPoints()
@@ -13,27 +28,16 @@ function Main()
     -- Normally, the maximum number of trades is 100 + special trades in a day
     -- The game developers have the ability to increase (temporary or permanent) this limit in the future, so we will set a hard limit of 250 trades in a day
     local tradesRemaining = Setting_TradeLoopCount
-    local lastFailure = 0
+    local lastFailure = TradeResult.SUCCESS
     local failedTradeCount = 0
     while tradesRemaining > 0 do
-        --[[
-        < 0 = cannot continue to trade
-        0 = success
-        > 0 = failed trade, usually by prompt
-        -1 = daily limit
-        -2 = no pokemon to trade
-        -3 = cancel out of special trade
-        1 = out of range/trade cooldown
-        2 = timed out/cancelled
-        3 = temporarily unavailable/friend not found
-        ]]
         local returnedValue = PerformTradeSequence()
 
-        if returnedValue > 0 then
+        if returnedValue > TradeResult.SUCCESS then
             if lastFailure ~= returnedValue then
                 failedTradeCount = 0
             end
-            if returnedValue > 1 then
+            if returnedValue ~= TradeResult.TRADE_NOT_INITIALIZED then
                 failedTradeCount = failedTradeCount + 1
                 if failedTradeCount >= Setting_TradeRetries then
                     break
@@ -42,7 +46,7 @@ function Main()
             end
             -- Ensure that profile is ready for trade again
             Region_TradeButton:wait(TradeButton, 5000, FinderParams():setGrayscale(true):setDynamicScaling(true):setDetectionType("IMAGE"))
-        elseif returnedValue < 0 then
+        elseif returnedValue < TradeResult.SUCCESS then
             tradesRemaining = 0
         else
             tradesRemaining = tradesRemaining - 1
@@ -121,10 +125,10 @@ function SetupStaticPoints()
     Color_BackgroundPokemonSelection2 = Color("#92e0a4")
     Color_BackgroundPokemonSelection3 = Color("#62c8b0")
     Color_BackgroundPokemonSelection4 = Color("#51beb3")
-    Point_PokemonSearchBar = CalculatePoint{ yRatio = 0.287 }
+    Point_PokemonSearchBar = CalculatePoint{ yRatio = 0.342262 }
     Color_PokemonSearchBar = Color("#e6f2dc")
-    Region_PokemonSearchHeader = CalculateRegion{ xRatio = 0.370, yRatio = 0.090, wRatio = 0.260, hRatio = 0.124 }
-    Point_FirstPokemon = CalculatePoint{ xRatio = 0.183, yRatio = 0.650 }
+    Region_PokemonSearchHeader = CalculateRegion{ xRatio = 0.370000, yRatio = 0.146577, wRatio = 0.260000, hRatio = 0.124000 }
+    Point_FirstPokemon = CalculatePoint{ xRatio = 0.183780, yRatio = 0.748512 }
     local t = CalcFromRatio(0.05, RenderWidth)
     local xList = {
         centerMiddle:getX(),
@@ -255,19 +259,19 @@ end
 function PerformTradeSequence()
     ClickTradeButton()
     local value = SelectPokemon()
-    if value ~= 0 then
+    if value ~= TradeResult.SUCCESS then
         return value
     end
     value = ClickNext()
-    if value ~= 0 then
+    if value ~= TradeResult.SUCCESS then
         return value
     end
     value = ClickConfirm()
-    if value ~= 0 then
+    if value ~= TradeResult.SUCCESS then
         return value
     end
     DoPostTrade()
-    return 0
+    return TradeResult.SUCCESS
 end
 
 
@@ -295,7 +299,7 @@ function SelectPokemon()
             break
         end
         local handleDialog = CheckAndHandleDialog()
-        if handleDialog ~= 0 then
+        if handleDialog ~= TradeResult.SUCCESS then
             return handleDialog
         end
         Utils:sleep(100)
@@ -314,7 +318,7 @@ function SelectPokemon()
         end
         matched = IsInPokemonSearchScreen()
     end
-    return 0
+    return TradeResult.SUCCESS
 end
 
 
@@ -355,14 +359,14 @@ function ClickNext()
             end
         end
         local handleDialog = CheckAndHandleDialog()
-        if handleDialog ~= 0 then
+        if handleDialog ~= TradeResult.SUCCESS then
             return handleDialog
         end
 
         Utils:sleep(100)
         match = IsConfirmButtonActive()
     end
-    return 0
+    return TradeResult.SUCCESS
 end
 
 
@@ -378,9 +382,9 @@ function ClickConfirm()
             clickedConfirm = true
         end
         local handleDialog = CheckAndHandleDialog()
-        if handleDialog ~= 0 then
-            if handleDialog == 2 and clickedConfirm then
-                return 0
+        if handleDialog ~= TradeResult.SUCCESS then
+            if handleDialog == TradeResult.TRADE_CANCELLED and clickedConfirm then
+                return TradeResult.SUCCESS
             end
             return handleDialog
         end
@@ -392,7 +396,7 @@ function ClickConfirm()
         Utils:sleep(100)
         match = IsInPokemonSummaryScreen()
     end
-    return 0
+    return TradeResult.SUCCESS
 end
 
 
@@ -424,10 +428,10 @@ function CheckAndHandleDialog()
         + (pointColors[3]:compare(Color_DialogBackground3) >= 0.8 and 1 or 0)
         + (pointColors[4]:compare(Color_DialogBackground4) >= 0.8 and 1 or 0)
     if numMatch < 2 then
-        return 0
+        return TradeResult.SUCCESS
     end
 
-    local returnValue = 0
+    local returnValue = TradeResult.SUCCESS
     local clickCallToActionButton = false
     local clickCancelButton = false
 
@@ -438,19 +442,19 @@ function CheckAndHandleDialog()
         -- trade_error_friend_reached_daily_limit
         if string.find(text, "trading limit", 0, true)
                 or string.find(text, "reached", 0, true) then
-            returnValue = -1
+            returnValue = TradeResult.DAILY_LIMIT
             clickCallToActionButton = true
             break
         end
         -- trade_error_cooldown_time
         if string.find(text, "Trading cooldown", 0, true) then
-            returnValue = 1
+            returnValue = TradeResult.TRADE_NOT_INITIALIZED
             clickCallToActionButton = true
             break
         end
         -- trade_error_out_of_range
         if string.find(text, "out of range", 0, true) then
-            returnValue = 1
+            returnValue = TradeResult.TRADE_NOT_INITIALIZED
             clickCallToActionButton = true
             break
         end
@@ -458,19 +462,19 @@ function CheckAndHandleDialog()
         -- trade_friend_left_message
         if string.find(text, "expired", 0, true)
                 or string.find(text, "trade was canceled", 0, true) then
-            returnValue = 2
+            returnValue = TradeResult.TRADE_CANCELLED
             clickCallToActionButton = true
             break
         end
         -- trade_error_unknown
         if string.find(text, "unavailable", 0, true) then
-            returnValue = 3
+            returnValue = TradeResult.TRADE_ERRORED
             clickCallToActionButton = true
             break
         end
         -- trade_error_friend_not_found
         if string.find(text, "Couldn't find", 0, true) then
-            returnValue = 3
+            returnValue = TradeResult.TRADE_ERRORED
             clickCallToActionButton = true
         end
         -- special_trade_confirm_title
@@ -480,7 +484,7 @@ function CheckAndHandleDialog()
                 clickCallToActionButton = true
             else
                 clickCancelButton = true
-                returnValue = -3
+                returnValue = TradeResult.SPECIAL_TRADE_CANCELLED
             end
         end
     end
@@ -516,7 +520,7 @@ function EndTradeFromPokemonSelection()
     Screen:click(Point_PokemonSearchClose)
     Utils:sleep(3000)
     QuitTrade()
-    return -2
+    return TradeResult.NO_POKEMON_TO_TRADE
 end
 
 
@@ -575,11 +579,19 @@ function CalculatePoint(options)
     options = options or {}
 
     local xRatio = options.xRatio or options.wRatio or 0.5
-    local yRatio = options.yRatio or options.hRatio or 0.5
+    local fromMiddle = options.fromMiddle or false
+    local yRatio = options.yRatio or options.hRatio
+    if yRatio == nil then
+        yRatio = fromMiddle and 0 or 0.5
+    end
     local yRatioTo = options.yRatioTo or options.hRatioTo or "width" -- "width" or "height"
     local fromRight = options.fromRight or false
     local fromBottom = options.fromBottom or false
     local debug = options.debug or false
+
+    if fromMiddle and fromBottom then
+        error("fromMiddle and fromBottom cannot both be true", 2)
+    end
 
     if ScreenWidth == nil or ScreenHeight == nil then
         ScreenWidth = Screen:width()
@@ -589,9 +601,19 @@ function CalculatePoint(options)
     end
 
     local heightRelativeValue = yRatioTo == "width" and RenderWidth or RenderHeight
+    local y
+    if fromMiddle then
+        local yOffset = CalcFromRatio(math.abs(yRatio), heightRelativeValue)
+        y = CalcFromRatio(0.5, RenderHeight) + Height_NotificationBar + (yRatio < 0 and -yOffset or yOffset)
+    elseif fromBottom then
+        y = ScreenHeight - Height_NavigationBar - CalcFromRatio(yRatio, heightRelativeValue)
+    else
+        y = CalcFromRatio(yRatio, heightRelativeValue) + Height_NotificationBar
+    end
+
     local point = Point(
         not fromRight and CalcFromRatio(xRatio, RenderWidth) or ScreenWidth - CalcFromRatio(xRatio, RenderWidth),
-        not fromBottom and CalcFromRatio(yRatio, heightRelativeValue) + Height_NotificationBar or ScreenHeight - Height_NavigationBar - CalcFromRatio(yRatio, heightRelativeValue)
+        y
     )
 
     if debug then

@@ -34,7 +34,7 @@ This trade auto tapper can handle multiple scenarios such as dynamax Pokemon and
 
 | Component | Supported versions/devices |
 | --- | --- |
-| Pokemon GO | 0.420.0+ |
+| Pokemon GO | 0.441.0+ |
 | Android Macro | 1.0.0.37+ |
 | Android version | Android 15+ |
 | Phone type | Slab phones (non-foldable), including Samsung Galaxy S-series/A-series and Pixel phones |
