@@ -1,9 +1,3 @@
--- Top Bar Height
-Height_NotificationBar = 0
--- Bottom Bar Height
-Height_NavigationBar = 0
-
-
 GBLMatchResult = {
     SUCCESS_MATCH = 0,
     END_OF_SET = 1,
@@ -53,6 +47,7 @@ function SetupSettings()
     mode:add(RadioButton(1203, "Tap X seconds & Quit"))
     Dialog:add(mode:showAsDropdown("Play Mode"))
     Dialog:add(NumberInput(5,"Battle Duration"):showWhen(4, 1203):setHelp("in seconds"))
+    Dialog:add(NumberInput(7, "Status Bar Height"):setHelp("in pixels"))
     Dialog:show()
 
     Setting_League = Dialog:getValueById(0) - 1000
@@ -62,6 +57,7 @@ function SetupSettings()
     Setting_Mode = Dialog:getValueById(4) - 1200
     Setting_BattleDuration = Dialog:getValueById(5) or 30
     Point_LeagueTouchTarget = Dialog:getValueById(6)
+    Height_StatusBar = Dialog:getValueById(7) or 0
 
     Settings:setAutoScale(false)
     LeagueIcons = {
@@ -81,21 +77,21 @@ function SetupStaticPoints()
     Color_BattleMenuWhiteBackground = Color("#fafcf8")
     Color_BattleMenuBlackBackground = Color("#010101")
     local xList = {
-        CalcFromRatio(0.064732, RenderWidth),
-        RenderWidth - CalcFromRatio(0.064732, RenderWidth),
+        CalcFromRatio(0.064732, ScreenWidth),
+        ScreenWidth - CalcFromRatio(0.064732, ScreenWidth),
     }
     local yList = {
-        CalcFromRatio(0.931548, RenderWidth),
-        CalcFromRatio(1.291667, RenderWidth),
-        CalcFromRatio(1.677083, RenderWidth),
+        CalcFromRatio(0.931548, ScreenWidth),
+        CalcFromRatio(1.291667, ScreenWidth),
+        CalcFromRatio(1.677083, ScreenWidth),
     }
     Points_BattleMenuWhiteBackground = GenerateGridPoints(xList, yList)
     Points_BattleMenuBlackBackground = {
         CalculatePoint{ xRatio = 0.016369, yRatio = 0.016369, fromBottom = true },
         CalculatePoint{ xRatio = 0.016369, yRatio = 0.016369, fromBottom = true, fromRight = true },
     }
-    Height_BattleMenuHeader = CalcFromRatio(0.086898, RenderHeight)
-    Height_BottomBattleButtonToText = CalcFromRatio(0.066220, RenderWidth) + 3
+    Height_BattleMenuHeader = CalcFromRatio(0.086898, ScreenHeight)
+    Height_BottomBattleButtonToText = CalcFromRatio(0.066220, ScreenWidth) + 3
     SwipePoints_SwipeDownBattleMenu = {
         CalculateSwipePoint{ xRatio = 0.5, yRatio = 0.5, yRatioTo = "height", hold = 50, swipe = 0 },
         CalculateSwipePoint{ xRatio = 0.5, yRatio = 0.5 + 0.133185 * 2, yRatioTo = "height", hold = 550, swipe = 400 },
@@ -137,12 +133,12 @@ function SetupStaticPoints()
     --Color_BattleQuitButton = Color("#e9f2f0")
     --Color_BattleQuitButton = Color("#ebf4f4")
     --Color_BattleQuitButton = Color("#fafef8")
-    Point_BattleQuitButtonCenterMiddle = CalculatePoint{ xRatio = 0.081845, yRatio = 0.335565 }
-    Width_BattleQuitButtonCenterMiddle = CalcFromRatio(0.094494, RenderWidth)
-    Height_BattleQuitButtonCenterMiddle = CalcFromRatio(0.094494, RenderWidth)
-    Point_BattleQuitButton = CalculatePoint{ xRatio = 0.075149, yRatio = 0.308036 }
-    Point_BattlePlayerShield = CalculatePoint{ xRatio = 0.281250, yRatio = 0.209077 }
-    Point_BattleOpponentShield = CalculatePoint{ xRatio = 0.718750, yRatio = 0.209077 }
+    Point_BattleQuitButtonCenterMiddle = CalculatePoint{ xRatio = 0.081845, yRatio = 0.245536, includeStatusBar = true }
+    Width_BattleQuitButtonCenterMiddle = CalcFromRatio(0.094494, ScreenWidth)
+    Height_BattleQuitButtonCenterMiddle = CalcFromRatio(0.094494, ScreenWidth)
+    Point_BattleQuitButton = CalculatePoint{ xRatio = 0.075149, yRatio = 0.223214, includeStatusBar = true }
+    Point_BattlePlayerShield = CalculatePoint{ xRatio = 0.281250, yRatio = 0.123512, includeStatusBar = true }
+    Point_BattleOpponentShield = CalculatePoint{ xRatio = 0.718750, yRatio = 0.123512, includeStatusBar = true }
     Color_PlayerProtectShield = Color("#c1adee")
     Color_OpponentProtectShield = Color("#c0a8ed")
     Point_SurrenderYesButton = CalculatePoint{ xRatio = 0.688244, yRatio = 0.517045, yRatioTo = "height" }
@@ -447,6 +443,7 @@ function CalculatePoint(options)
     local yRatioTo = options.yRatioTo or options.hRatioTo or "width" -- "width" or "height"
     local fromRight = options.fromRight or false
     local fromBottom = options.fromBottom or false
+    local includeStatusBar = options.includeStatusBar or false
     local debug = options.debug or false
 
     if fromMiddle and fromBottom then
@@ -456,23 +453,22 @@ function CalculatePoint(options)
     if ScreenWidth == nil or ScreenHeight == nil then
         ScreenWidth = Screen:width()
         ScreenHeight = Screen:height()
-        RenderWidth = ScreenWidth
-        RenderHeight = ScreenHeight - Height_NotificationBar - Height_NavigationBar
     end
 
-    local heightRelativeValue = yRatioTo == "width" and RenderWidth or RenderHeight
+    local heightRelativeValue = yRatioTo == "width" and ScreenWidth or ScreenHeight
+    local statusBarOffset = includeStatusBar and math.max(Height_StatusBar, 0.089 * ScreenWidth) or 0
     local y
     if fromMiddle then
         local yOffset = CalcFromRatio(math.abs(yRatio), heightRelativeValue)
-        y = CalcFromRatio(0.5, RenderHeight) + Height_NotificationBar + (yRatio < 0 and -yOffset or yOffset)
+        y = CalcFromRatio(0.5, ScreenHeight) + (yRatio < 0 and -yOffset or yOffset)
     elseif fromBottom then
-        y = ScreenHeight - Height_NavigationBar - CalcFromRatio(yRatio, heightRelativeValue)
+        y = ScreenHeight - CalcFromRatio(yRatio, heightRelativeValue)
     else
-        y = CalcFromRatio(yRatio, heightRelativeValue) + Height_NotificationBar
+        y = CalcFromRatio(yRatio, heightRelativeValue) + statusBarOffset
     end
 
     local point = Point(
-        not fromRight and CalcFromRatio(xRatio, RenderWidth) or ScreenWidth - CalcFromRatio(xRatio, RenderWidth),
+        not fromRight and CalcFromRatio(xRatio, ScreenWidth) or ScreenWidth - CalcFromRatio(xRatio, ScreenWidth),
         y
     )
 
@@ -488,25 +484,42 @@ function CalculateSwipePoint(options)
     options = options or {}
 
     local xRatio = options.xRatio or 0.5
-    local yRatio = options.yRatio or 0.5
+    local fromMiddle = options.fromMiddle or false
+    local yRatio = options.yRatio
+    if yRatio == nil then
+        yRatio = fromMiddle and 0 or 0.5
+    end
     local yRatioTo = options.yRatioTo or "width" -- "width" or "height"
     local fromRight = options.fromRight or false
     local fromBottom = options.fromBottom or false
+    local includeStatusBar = options.includeStatusBar or false
     local hold = options.hold or 50
     local swipe = options.swipe or 2000
     local debug = options.debug or false
 
+    if fromMiddle and fromBottom then
+        error("fromMiddle and fromBottom cannot both be true", 2)
+    end
+
     if ScreenWidth == nil or ScreenHeight == nil then
         ScreenWidth = Screen:width()
         ScreenHeight = Screen:height()
-        RenderWidth = ScreenWidth
-        RenderHeight = ScreenHeight - Height_NotificationBar - Height_NavigationBar
     end
 
-    local heightRelativeValue = yRatioTo == "width" and RenderWidth or RenderHeight
+    local heightRelativeValue = yRatioTo == "width" and ScreenWidth or ScreenHeight
+    local statusBarOffset = includeStatusBar and math.max(Height_StatusBar, 0.089 * ScreenWidth) or 0
+    local y
+    if fromMiddle then
+        local yOffset = CalcFromRatio(math.abs(yRatio), heightRelativeValue)
+        y = CalcFromRatio(0.5, ScreenHeight) + (yRatio < 0 and -yOffset or yOffset)
+    elseif fromBottom then
+        y = ScreenHeight - CalcFromRatio(yRatio, heightRelativeValue)
+    else
+        y = CalcFromRatio(yRatio, heightRelativeValue) + statusBarOffset
+    end
     local swipePoint = SwipePoint(
-        not fromRight and CalcFromRatio(xRatio, RenderWidth) or ScreenWidth - CalcFromRatio(xRatio, RenderWidth),
-        not fromBottom and CalcFromRatio(yRatio, heightRelativeValue) + Height_NotificationBar or ScreenHeight - Height_NavigationBar - CalcFromRatio(yRatio, heightRelativeValue),
+        not fromRight and CalcFromRatio(xRatio, ScreenWidth) or ScreenWidth - CalcFromRatio(xRatio, ScreenWidth),
+        y,
         hold,
         swipe
     )
@@ -523,26 +536,43 @@ function CalculateRegion(options)
     options = options or {}
 
     local xRatio = options.xRatio or options.wRatio or 0.5
-    local yRatio = options.yRatio or options.hRatio or 0.5
+    local fromMiddle = options.fromMiddle or false
+    local yRatio = options.yRatio or options.hRatio
+    if yRatio == nil then
+        yRatio = fromMiddle and 0 or 0.5
+    end
     local wRatio = options.wRatio or 0
     local hRatio = options.hRatio or 0
     local yRatioTo = options.yRatioTo or options.hRatioTo or "width" -- "width" or "height"
     local fromRight = options.fromRight or false
     local fromBottom = options.fromBottom or false
+    local includeStatusBar = options.includeStatusBar or false
     local debug = options.debug or false
+
+    if fromMiddle and fromBottom then
+        error("fromMiddle and fromBottom cannot both be true", 2)
+    end
 
     if ScreenWidth == nil or ScreenHeight == nil then
         ScreenWidth = Screen:width()
         ScreenHeight = Screen:height()
-        RenderWidth = ScreenWidth
-        RenderHeight = ScreenHeight - Height_NotificationBar - Height_NavigationBar
     end
 
-    local heightRelativeValue = yRatioTo == "width" and RenderWidth or RenderHeight
+    local heightRelativeValue = yRatioTo == "width" and ScreenWidth or ScreenHeight
+    local statusBarOffset = includeStatusBar and math.max(Height_StatusBar, 0.089 * ScreenWidth) or 0
+    local y
+    if fromMiddle then
+        local yOffset = CalcFromRatio(math.abs(yRatio), heightRelativeValue)
+        y = CalcFromRatio(0.5, ScreenHeight) + (yRatio < 0 and -yOffset or yOffset)
+    elseif fromBottom then
+        y = ScreenHeight - CalcFromRatio(yRatio, heightRelativeValue)
+    else
+        y = CalcFromRatio(yRatio, heightRelativeValue) + statusBarOffset
+    end
     local region = Region(
-        not fromRight and CalcFromRatio(xRatio, RenderWidth) or ScreenWidth - CalcFromRatio(xRatio, RenderWidth),
-        not fromBottom and CalcFromRatio(yRatio, heightRelativeValue) + Height_NotificationBar or ScreenHeight - Height_NavigationBar - CalcFromRatio(yRatio, heightRelativeValue),
-        CalcFromRatio(wRatio, RenderWidth),
+        not fromRight and CalcFromRatio(xRatio, ScreenWidth) or ScreenWidth - CalcFromRatio(xRatio, ScreenWidth),
+        y,
+        CalcFromRatio(wRatio, ScreenWidth),
         CalcFromRatio(hRatio, heightRelativeValue)
     )
 
@@ -555,7 +585,7 @@ end
 
 
 function CalcFromRatio(ratio, value)
-    return math.floor(ratio * value)
+    return math.floor(ratio * value + 0.5)
 end
 
 

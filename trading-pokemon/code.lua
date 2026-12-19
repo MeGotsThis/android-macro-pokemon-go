@@ -1,15 +1,8 @@
--- Top Bar Height
-Height_NotificationBar = 0
--- Bottom Bar Height
-Height_NavigationBar = 0
-
-
 --[[
 < 0 = cannot continue to trade
 0 = success
 > 0 = failed trade, usually by prompt
 ]]
----@enum TradeResult
 TradeResult = {
     SUCCESS = 0,
     DAILY_LIMIT = -1,
@@ -70,6 +63,7 @@ function SetupSettings()
     Dialog:add(CheckBox(4,"Auto Yes on warning trade"))
     Dialog:add(CheckBox(5,"Auto Unfavorite"))
     Dialog:add(CheckBox(6,"Do Special Trade"))
+    Dialog:add(NumberInput(7, "Status Bar Height"):showWhen(2):setHelp("in pixels"))
     local advanced = Section("Advanced", true)
     advanced:add(NumberInput(3,"Number of trade retries"):setRequired(false):setRange(0, 10):setHelp("Only when trade errors out"))
     Dialog:add(advanced)
@@ -81,6 +75,7 @@ function SetupSettings()
     Setting_ConfirmWarning = Dialog:getValueById(4)
     Setting_Unfavorite = Dialog:getValueById(5)
     Setting_DoSpecial = Dialog:getValueById(6)
+    Height_StatusBar = Dialog:getValueById(7) or 0
 
     Settings:setAutoScale(false)
 end
@@ -101,19 +96,19 @@ function SetupStaticPoints()
     Color_DialogBackground4 = Color("#2a6d7a")
     local dialogCenterMiddle = CalculatePoint{ xRatio = 0.499, yRatio = 0.4997, yRatioTo = "height" }
     Region_DialogText = Region(
-        CalcFromRatio(0.074, RenderWidth),
-        dialogCenterMiddle:getY() - CalcFromRatio(0.453, RenderWidth),
-        CalcFromRatio(0.855, RenderWidth),
-        CalcFromRatio(0.537, RenderWidth))
-    Height_DialogCallToAction = CalcFromRatio(0.136, RenderWidth)
+        CalcFromRatio(0.074, ScreenWidth),
+        dialogCenterMiddle:getY() - CalcFromRatio(0.453, ScreenWidth),
+        CalcFromRatio(0.855, ScreenWidth),
+        CalcFromRatio(0.537, ScreenWidth))
+    Height_DialogCallToAction = CalcFromRatio(0.136, ScreenWidth)
     X_DialogCallToAction = centerMiddle:getX()
     Y_DialogCallToAction = {
         dialogCenterMiddle:getY(),
-        dialogCenterMiddle:getY() + CalcFromRatio(0.301, RenderWidth),
+        dialogCenterMiddle:getY() + CalcFromRatio(0.301, ScreenWidth),
     }
     Points_DialogCallToAction = GenerateYPoints(Y_DialogCallToAction[1], Y_DialogCallToAction[2], X_DialogCallToAction, Height_DialogCallToAction, 0, 3)
     Color_DialogCallToAction = Color("#72d69c")
-    Height_CtaCancelDifference = CalcFromRatio(0.1667, RenderWidth)
+    Height_CtaCancelDifference = CalcFromRatio(0.1667, ScreenWidth)
 
     -- Trainer Profile
     Color_BackgroundTeamMystic = Color("#0075f4")
@@ -125,18 +120,18 @@ function SetupStaticPoints()
     Color_BackgroundPokemonSelection2 = Color("#92e0a4")
     Color_BackgroundPokemonSelection3 = Color("#62c8b0")
     Color_BackgroundPokemonSelection4 = Color("#51beb3")
-    Point_PokemonSearchBar = CalculatePoint{ yRatio = 0.342262 }
+    Point_PokemonSearchBar = CalculatePoint{ yRatio = 0.193452, includeStatusBar = true }
     Color_PokemonSearchBar = Color("#e6f2dc")
-    Region_PokemonSearchHeader = CalculateRegion{ xRatio = 0.370000, yRatio = 0.146577, wRatio = 0.260000, hRatio = 0.124000 }
-    Point_FirstPokemon = CalculatePoint{ xRatio = 0.183780, yRatio = 0.748512 }
-    local t = CalcFromRatio(0.05, RenderWidth)
+    Region_PokemonSearchHeader = CalculateRegion{ xRatio = 0.370000, yRatio = 0, wRatio = 0.260000, hRatio = 0.124000, includeStatusBar = true }
+    Point_FirstPokemon = CalculatePoint{ xRatio = 0.183780, yRatio = 0.599702, includeStatusBar = true }
+    local t = CalcFromRatio(0.05, ScreenWidth)
     local xList = {
         centerMiddle:getX(),
         centerMiddle:getX() - t,
         centerMiddle:getX() + t,
     }
     local yList = {
-        centerMiddle:getY() - CalcFromRatio(0.029, RenderWidth),
+        centerMiddle:getY() - CalcFromRatio(0.029, ScreenWidth),
         centerMiddle:getY(),
     }
     Color_PokemonNotSelectable = Color("#e880b7")
@@ -151,15 +146,15 @@ function SetupStaticPoints()
     Color_NextButtonDisabled = Color("#68bcc4")
 
     xList = {
-        CalcFromRatio(0.061, RenderWidth),
-        CalcFromRatio(0.091, RenderWidth),
-        CalcFromRatio(0.121, RenderWidth),
-        RenderWidth - CalcFromRatio(0.063, RenderWidth),
-        RenderWidth - CalcFromRatio(0.093, RenderWidth),
-        RenderWidth - CalcFromRatio(0.123, RenderWidth),
+        CalcFromRatio(0.061, ScreenWidth),
+        CalcFromRatio(0.091, ScreenWidth),
+        CalcFromRatio(0.121, ScreenWidth),
+        ScreenWidth - CalcFromRatio(0.063, ScreenWidth),
+        ScreenWidth - CalcFromRatio(0.093, ScreenWidth),
+        ScreenWidth - CalcFromRatio(0.123, ScreenWidth),
     }
     dialogCenterMiddle = CalculatePoint{ xRatio = 0.499, yRatio = 0.512, yRatioTo = "height" }
-    t = CalcFromRatio(0.01, RenderWidth)
+    t = CalcFromRatio(0.01, ScreenWidth)
     yList = {
         dialogCenterMiddle:getY(),
         dialogCenterMiddle:getY() - t,
@@ -167,18 +162,18 @@ function SetupStaticPoints()
     }
     Points_BackgroundWarningDialog = GenerateGridPoints(xList, yList)
     Color_BackgroundWarningDialog = Color("#fafaf8")
-    X_WarningExclamationPoint = CalcFromRatio((0.5 - 0.088 / 4), RenderWidth)
+    X_WarningExclamationPoint = CalcFromRatio((0.5 - 0.088 / 4), ScreenWidth)
     Y_WarningExclamationPoint = {
-        dialogCenterMiddle:getY() - CalcFromRatio(0.605, RenderWidth),
-        dialogCenterMiddle:getY() - CalcFromRatio(0.25, RenderWidth), -- 0.255 is more accrurate but adding some buffer
+        dialogCenterMiddle:getY() - CalcFromRatio(0.605, ScreenWidth),
+        dialogCenterMiddle:getY() - CalcFromRatio(0.25, ScreenWidth), -- 0.255 is more accrurate but adding some buffer
     }
-    Height_WarningExclamationPoint = CalcFromRatio(0.088, RenderWidth)
+    Height_WarningExclamationPoint = CalcFromRatio(0.088, ScreenWidth)
     Points_WarningExclamationPoint = GenerateYPoints(Y_WarningExclamationPoint[1], Y_WarningExclamationPoint[2], X_WarningExclamationPoint, Height_WarningExclamationPoint)
     Color_WarningExclamationPoint = Color("#fcba5a")
     X_WarningYesButton = centerMiddle:getX()
     Y_WarningYesButton = {
-        dialogCenterMiddle:getY() + CalcFromRatio(0.10, RenderWidth),  -- 0.106 is more accrurate but adding some buffer
-        dialogCenterMiddle:getY() + CalcFromRatio(0.605, RenderWidth),
+        dialogCenterMiddle:getY() + CalcFromRatio(0.10, ScreenWidth),  -- 0.106 is more accrurate but adding some buffer
+        dialogCenterMiddle:getY() + CalcFromRatio(0.605, ScreenWidth),
     }
     Height_WarningYesButton = Height_DialogCallToAction
     Points_WarningYesButton = GenerateYPoints(Y_WarningYesButton[1], Y_WarningYesButton[2], X_WarningYesButton, Height_WarningYesButton, 0, 3)
@@ -587,6 +582,7 @@ function CalculatePoint(options)
     local yRatioTo = options.yRatioTo or options.hRatioTo or "width" -- "width" or "height"
     local fromRight = options.fromRight or false
     local fromBottom = options.fromBottom or false
+    local includeStatusBar = options.includeStatusBar or false
     local debug = options.debug or false
 
     if fromMiddle and fromBottom then
@@ -596,23 +592,22 @@ function CalculatePoint(options)
     if ScreenWidth == nil or ScreenHeight == nil then
         ScreenWidth = Screen:width()
         ScreenHeight = Screen:height()
-        RenderWidth = ScreenWidth
-        RenderHeight = ScreenHeight - Height_NotificationBar - Height_NavigationBar
     end
 
-    local heightRelativeValue = yRatioTo == "width" and RenderWidth or RenderHeight
+    local heightRelativeValue = yRatioTo == "width" and ScreenWidth or ScreenHeight
+    local statusBarOffset = includeStatusBar and math.max(Height_StatusBar, 0.089 * ScreenWidth) or 0
     local y
     if fromMiddle then
         local yOffset = CalcFromRatio(math.abs(yRatio), heightRelativeValue)
-        y = CalcFromRatio(0.5, RenderHeight) + Height_NotificationBar + (yRatio < 0 and -yOffset or yOffset)
+        y = CalcFromRatio(0.5, ScreenHeight) + (yRatio < 0 and -yOffset or yOffset)
     elseif fromBottom then
-        y = ScreenHeight - Height_NavigationBar - CalcFromRatio(yRatio, heightRelativeValue)
+        y = ScreenHeight - CalcFromRatio(yRatio, heightRelativeValue)
     else
-        y = CalcFromRatio(yRatio, heightRelativeValue) + Height_NotificationBar
+        y = CalcFromRatio(yRatio, heightRelativeValue) + statusBarOffset
     end
 
     local point = Point(
-        not fromRight and CalcFromRatio(xRatio, RenderWidth) or ScreenWidth - CalcFromRatio(xRatio, RenderWidth),
+        not fromRight and CalcFromRatio(xRatio, ScreenWidth) or ScreenWidth - CalcFromRatio(xRatio, ScreenWidth),
         y
     )
 
@@ -628,25 +623,42 @@ function CalculateSwipePoint(options)
     options = options or {}
 
     local xRatio = options.xRatio or 0.5
-    local yRatio = options.yRatio or 0.5
+    local fromMiddle = options.fromMiddle or false
+    local yRatio = options.yRatio
+    if yRatio == nil then
+        yRatio = fromMiddle and 0 or 0.5
+    end
     local yRatioTo = options.yRatioTo or "width" -- "width" or "height"
     local fromRight = options.fromRight or false
     local fromBottom = options.fromBottom or false
+    local includeStatusBar = options.includeStatusBar or false
     local hold = options.hold or 50
     local swipe = options.swipe or 2000
     local debug = options.debug or false
 
+    if fromMiddle and fromBottom then
+        error("fromMiddle and fromBottom cannot both be true", 2)
+    end
+
     if ScreenWidth == nil or ScreenHeight == nil then
         ScreenWidth = Screen:width()
         ScreenHeight = Screen:height()
-        RenderWidth = ScreenWidth
-        RenderHeight = ScreenHeight - Height_NotificationBar - Height_NavigationBar
     end
 
-    local heightRelativeValue = yRatioTo == "width" and RenderWidth or RenderHeight
+    local heightRelativeValue = yRatioTo == "width" and ScreenWidth or ScreenHeight
+    local statusBarOffset = includeStatusBar and math.max(Height_StatusBar, 0.089 * ScreenWidth) or 0
+    local y
+    if fromMiddle then
+        local yOffset = CalcFromRatio(math.abs(yRatio), heightRelativeValue)
+        y = CalcFromRatio(0.5, ScreenHeight) + (yRatio < 0 and -yOffset or yOffset)
+    elseif fromBottom then
+        y = ScreenHeight - CalcFromRatio(yRatio, heightRelativeValue)
+    else
+        y = CalcFromRatio(yRatio, heightRelativeValue) + statusBarOffset
+    end
     local swipePoint = SwipePoint(
-        not fromRight and CalcFromRatio(xRatio, RenderWidth) or ScreenWidth - CalcFromRatio(xRatio, RenderWidth),
-        not fromBottom and CalcFromRatio(yRatio, heightRelativeValue) + Height_NotificationBar or ScreenHeight - Height_NavigationBar - CalcFromRatio(yRatio, heightRelativeValue),
+        not fromRight and CalcFromRatio(xRatio, ScreenWidth) or ScreenWidth - CalcFromRatio(xRatio, ScreenWidth),
+        y,
         hold,
         swipe
     )
@@ -663,26 +675,43 @@ function CalculateRegion(options)
     options = options or {}
 
     local xRatio = options.xRatio or options.wRatio or 0.5
-    local yRatio = options.yRatio or options.hRatio or 0.5
+    local fromMiddle = options.fromMiddle or false
+    local yRatio = options.yRatio or options.hRatio
+    if yRatio == nil then
+        yRatio = fromMiddle and 0 or 0.5
+    end
     local wRatio = options.wRatio or 0
     local hRatio = options.hRatio or 0
     local yRatioTo = options.yRatioTo or options.hRatioTo or "width" -- "width" or "height"
     local fromRight = options.fromRight or false
     local fromBottom = options.fromBottom or false
+    local includeStatusBar = options.includeStatusBar or false
     local debug = options.debug or false
+
+    if fromMiddle and fromBottom then
+        error("fromMiddle and fromBottom cannot both be true", 2)
+    end
 
     if ScreenWidth == nil or ScreenHeight == nil then
         ScreenWidth = Screen:width()
         ScreenHeight = Screen:height()
-        RenderWidth = ScreenWidth
-        RenderHeight = ScreenHeight - Height_NotificationBar - Height_NavigationBar
     end
 
-    local heightRelativeValue = yRatioTo == "width" and RenderWidth or RenderHeight
+    local heightRelativeValue = yRatioTo == "width" and ScreenWidth or ScreenHeight
+    local statusBarOffset = includeStatusBar and math.max(Height_StatusBar, 0.089 * ScreenWidth) or 0
+    local y
+    if fromMiddle then
+        local yOffset = CalcFromRatio(math.abs(yRatio), heightRelativeValue)
+        y = CalcFromRatio(0.5, ScreenHeight) + (yRatio < 0 and -yOffset or yOffset)
+    elseif fromBottom then
+        y = ScreenHeight - CalcFromRatio(yRatio, heightRelativeValue)
+    else
+        y = CalcFromRatio(yRatio, heightRelativeValue) + statusBarOffset
+    end
     local region = Region(
-        not fromRight and CalcFromRatio(xRatio, RenderWidth) or ScreenWidth - CalcFromRatio(xRatio, RenderWidth),
-        not fromBottom and CalcFromRatio(yRatio, heightRelativeValue) + Height_NotificationBar or ScreenHeight - Height_NavigationBar - CalcFromRatio(yRatio, heightRelativeValue),
-        CalcFromRatio(wRatio, RenderWidth),
+        not fromRight and CalcFromRatio(xRatio, ScreenWidth) or ScreenWidth - CalcFromRatio(xRatio, ScreenWidth),
+        y,
+        CalcFromRatio(wRatio, ScreenWidth),
         CalcFromRatio(hRatio, heightRelativeValue)
     )
 
@@ -695,7 +724,7 @@ end
 
 
 function CalcFromRatio(ratio, value)
-    return math.floor(ratio * value)
+    return math.floor(ratio * value + 0.5)
 end
 
 
